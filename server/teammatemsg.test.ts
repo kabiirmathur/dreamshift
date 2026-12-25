@@ -111,6 +111,20 @@ test("a teammate's card answer, next step and Resume are held too; Stop is not",
   assert.equal((await post('bob', t.id, 'stop', {})).status, 200, 'Stop stays open to everyone');
 });
 
+test('Allow on a held next step runs the step the owner read, also after a newer done card', async () => {
+  const t = newTask();
+  const report = (label: string) => store.addEvent(t.id, { kind: 'done', summary: 'Done.', links: [], nextSteps: [{ label, kind: 'here' }] });
+  report('Write the docs');
+  await post('bob', t.id, 'next', { index: 0 });
+  const [card] = heldCards(t.id);
+  assert.match(card.context ?? '', /Write the docs/);
+  report('Deploy it'); // Ann wrote something herself first, or a scheduled run came
+  const r = await post('ann', t.id, 'reply', { text: 'teammate-allow', askId: card.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([sent(t.id, 'Write the docs').length, sent(t.id, 'Deploy it').length], [1, 0]);
+  stop(t.id);
+});
+
 test('the owner, their own agent and a Bot\'s team are not held; an admin is', async () => {
   const t = newTask();
   await post('ann', t.id, 'reply', { text: 'owner writes' });

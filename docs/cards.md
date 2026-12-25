@@ -361,8 +361,9 @@ card in the owner's chat (proposal kind `teammate`, `server/teammatemsg.ts` `hol
 shows only to the owner (`proposalShown`, cases `web/takeover.cases.json`) and goes first in the dock, before the agent's
 own cards. It counts as a question: Needs you and a push for the owner, also while the agent works. Only the owner's own
 click decides (`answerTeammate`; a teammate, an admin and every agent get 403): Allow sends the request as it was sent,
-in the teammate's name ("[Bob wrote this, not Ann …]"), Decline drops it; the activity row says which. The owner's own
-agents (from their other chats and Bots) and the people on a Bot's team or its manager are not held. Stop is never held.
+in the teammate's name ("[Bob wrote this, not Ann …]"; a next step is the one on the card, also when a newer done card
+came meanwhile), Decline drops it; the activity row says which. The owner's own agents (from their other chats and Bots)
+and the people on a Bot's team or its manager are not held. Stop is never held.
 
 ## 2. Questions
 

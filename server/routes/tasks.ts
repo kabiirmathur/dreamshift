@@ -1624,7 +1624,8 @@ export function register(router: Router) {
         if (action === 'next') {
           // A next-step button on the done card: go on here, or start a new task in the same folder. A new task never
           // archives this one: the person may still want to go on here; Archive stays its own click.
-          const done = [...getEvents(task.id)].reverse().find((e): e is Extract<ChatEvent, { kind: 'done' }> => e.kind === 'done');
+          // `cardId`: the done card of a held click (teammatemsg.ts holdRequest); without it, the newest one.
+          const done = [...getEvents(task.id)].reverse().find((e): e is Extract<ChatEvent, { kind: 'done' }> => e.kind === 'done' && (body.cardId === undefined || e.id === body.cardId));
           // The note picked along. From another task's agent it is labelled as that agent's note (like `reply`), never
           // the person's own words; and a note that starts with a command runs only for who may run one (commandRefused).
           const by = byOf(ctx, task.id);
