@@ -1,0 +1,70 @@
+# Runs Dreamshift's own tests on GitHub's free runners. It stays in the fork: the branch without the prove/ prefix is
+# the one for the pull request.
+name: prove
+on:
+  push:
+    branches: ["prove/**"]
+permissions:
+  contents: read
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+jobs:
+  tests:
+    name: ${{ matrix.mode }} ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: all, shard: 1/4 }
+          - { mode: all, shard: 2/4 }
+          - { mode: all, shard: 3/4 }
+          - { mode: all, shard: 4/4 }
+          - { mode: server, shard: 1/3 }
+          - { mode: server, shard: 2/3 }
+          - { mode: server, shard: 3/3 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - if: matrix.mode == 'all'
+        run: node scripts/mode-tests.mjs --run --all --shard=${{ matrix.shard }}
+      - if: matrix.mode == 'server'
+        env: { TASKDESK_MODE: server }
+        run: node scripts/mode-tests.mjs --run --shard=${{ matrix.shard }}
+  typecheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+  without-the-fix:
+    name: The new test fails without the fix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BASE: 6e025221658af981e83533c7aa40207bc98ff3ed
+      TEST: server/uploadorder.test.ts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          git fetch --depth=1 https://github.com/dreamshiftdev/dreamshift "$BASE"
+          git checkout FETCH_HEAD -- server/runner.ts
+          node --import ./server/testenv.ts --test --test-force-exit --test-reporter=tap "$TEST" > out.txt 2>&1 || true
+          grep -E '^(not )?ok|^# (pass|fail)' out.txt
+          grep -q '^not ok .* Stop while a file is copied' out.txt
+          grep -qx '# fail 1' out.txt
